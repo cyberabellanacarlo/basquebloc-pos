@@ -848,6 +848,7 @@
   /* ---------- orders / calling ---------- */
   function speakCall(sale) {
     var text = receipt.callText(sale);
+    if(window.MisoAndroid){window.MisoAndroid.speak(text);return;}
     if (!window.speechSynthesis) return;
     try { window.speechSynthesis.cancel(); } catch (e) {}
     var u = new SpeechSynthesisUtterance(text);
@@ -1460,7 +1461,9 @@
     });
     $("report-day").addEventListener("change",renderHistory);
     $("btn-export-allocation").addEventListener("click",function(){
-      var url=URL.createObjectURL(new Blob([allocation.csv(reportSales(reportDay()))],{type:"text/csv;charset=utf-8"}));
+      var csv=allocation.csv(reportSales(reportDay()));
+      if(window.MisoAndroid){window.MisoAndroid.saveCsv("MISO_Product_Allocation_"+reportDay()+".csv",csv);return;}
+      var url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
       var a=document.createElement("a");a.href=url;a.download="MISO_Product_Allocation_"+reportDay()+".csv";document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(url);a.remove();},500);
     });
     $("btn-close-day").addEventListener("click", openCloseDay);
@@ -1837,7 +1840,7 @@
       console.error(err);
       $("menu-grid").innerHTML = '<p class="empty">This browser could not open the local sales store. Avoid private or incognito tabs.</p>';
     });
-    if ("serviceWorker" in navigator && !qaMode()) {
+    if ("serviceWorker" in navigator && !qaMode() && !window.MisoAndroid) {
       navigator.serviceWorker.register("sw.js").catch(function () {});
     }
   }

@@ -122,7 +122,9 @@
   }
 
   function downloadCsv(sales, dayKey) {
-    var blob = new Blob([csvFor(sales)], { type: "text/csv;charset=utf-8" });
+    var content=csvFor(sales);
+    if(global.MisoAndroid){global.MisoAndroid.saveCsv("MISO_Orders_"+dayKey+".csv",content);return;}
+    var blob = new Blob([content], { type: "text/csv;charset=utf-8" });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "MISO_Orders_" + dayKey + ".csv";
