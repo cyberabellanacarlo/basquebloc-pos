@@ -2,7 +2,7 @@
 (function (global) {
   "use strict";
 
-  var TAGLINE = "Mindanao's Best Tasting Cheesecake!";
+  var TAGLINE = "COFFEE & DESSERT";
 
   function paidLabel(sale) {
     if (sale.paymentType === "CASH") return "Cash";
@@ -19,7 +19,7 @@
     settings = settings || {};
     var M = global.BBMoney;
     var paid = paidLabel(sale);
-    var care = (settings.careNote == null) ? "Best enjoyed within 3 days, kept chilled." : settings.careNote;
+    var care = (settings.careNote == null) ? "" : settings.careNote;
     var facebook = (settings.facebook || "").trim();
     var cashier = (settings.cashier || "").trim();
     var notOfficial = settings.notOfficial !== false;
@@ -48,8 +48,8 @@
         '<div class="slip-scroll-wrap">' +
         '<div class="slip-scroll">' +
         '<article class="slip-body">' +
-        '<img class="slip-logo" src="assets/receipt_logo.png" alt="The Basque Bloc">' +
-        '<div class="slip-brand">BASQUE BLOC</div>' +
+        '<img class="slip-logo" src="assets/miso-wordmark.svg" alt="MISO">' +
+        '<div class="slip-brand">MISO</div>' +
         '<div class="slip-tagline">' + esc(TAGLINE) + '</div>' +
         '<div class="slip-city">TAGUM CITY</div>' +
         '<div class="slip-ord-label">YOUR ORDER NUMBER</div>' +
@@ -66,7 +66,7 @@
         payBlock +
         '<div class="slip-thanks">SALAMAT!</div>' +
         '<div class="slip-note">Please wait for No. ' + esc(sale.orderNo) + ' to be called.</div>' +
-        '<div class="slip-note">Enjoy your cheesecake.</div>' +
+        '<div class="slip-note">Enjoy your coffee & dessert.</div>' +
         (care ? '<div class="slip-care">' + esc(care) + '</div>' : '') +
         (facebook ? '<div class="slip-care">' + esc(facebook) + '</div>' : '') +
         (notOfficial ? '<div class="slip-official">This is not an official receipt.</div>' : '') +
@@ -116,6 +116,7 @@
 
   function csvEsc(v) {
     var s = String(v == null ? "" : v);
+    if (/^[=+@-]/.test(s)) s = "\x27" + s;
     if (/[",\n\r]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
     return s;
   }
@@ -124,7 +125,7 @@
     var blob = new Blob([csvFor(sales)], { type: "text/csv;charset=utf-8" });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "BasqueBloc_Sales_" + dayKey + ".csv";
+    a.download = "MISO_Orders_" + dayKey + ".csv";
     document.body.appendChild(a);
     a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
@@ -133,16 +134,17 @@
   function summarize(dayKey, sales) {
     var day = sales.filter(function (s) { return s.dayKey === dayKey && s.status !== "CANCELED"; });
     var cash = 0, gcash = 0, maya = 0, online = 0, cashN = 0, gcashN = 0, mayaN = 0;
-    var itemMap = {};
+    var itemMap = Object.create(null);
     day.forEach(function (s) {
       if (s.paymentType === "CASH") { cash += s.totalCentavos; cashN += 1; }
       else if ((s.platformName || "") === "GCash") { gcash += s.totalCentavos; gcashN += 1; online += s.totalCentavos; }
       else if ((s.platformName || "") === "Maya") { maya += s.totalCentavos; mayaN += 1; online += s.totalCentavos; }
       else { online += s.totalCentavos; }
-      s.lines.forEach(function (ln) {
-        var e = itemMap[ln.name] || (itemMap[ln.name] = { name: ln.name, qty: 0, salesCentavos: 0 });
+      global.MISOAllocation.saleRows(s).forEach(function (ln) {
+        var key = ln.itemId || ln.name;
+        var e = itemMap[key] || (itemMap[key] = { name: ln.name, qty: 0, salesCentavos: 0 });
         e.qty += ln.qty;
-        e.salesCentavos += ln.lineCentavos;
+        e.salesCentavos += ln.amount;
       });
     });
     var items = Object.keys(itemMap).map(function (k) { return itemMap[k]; })

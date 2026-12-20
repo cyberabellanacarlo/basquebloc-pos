@@ -1,5 +1,5 @@
 /* Versioned cache. Sales and the menu live in IndexedDB and are never stored or cleared here. */
-var CACHE = "bbpos-web-v5-5";
+var CACHE = "miso-pos-v1-0";
 var SHELL = [
   "./",
   "./index.html",
@@ -10,19 +10,15 @@ var SHELL = [
   "./js/cash.js",
   "./js/receipt.js",
   "./js/app.js",
-  "./assets/b_gold.png",
-  "./assets/logo_gold.png",
-  "./assets/logo_white.png",
-  "./assets/receipt_logo.png",
+  "./js/allocation.js",
+  "./assets/miso-mark.svg",
+  "./assets/miso-wordmark.svg",
   "./assets/slip-tear-top.svg",
   "./assets/slip-tear-bottom.svg",
   "./assets/fonts/inter_regular.ttf",
   "./assets/fonts/inter_semibold.ttf",
   "./assets/fonts/inter_bold.ttf",
-  "./assets/fonts/inter_extrabold.ttf",
-  "./assets/icons/icon-192.png",
-  "./assets/icons/icon-512.png",
-  "./assets/icons/apple-touch-icon.png"
+  "./assets/fonts/inter_extrabold.ttf"
 ];
 
 self.addEventListener("install", function (event) {
@@ -36,7 +32,7 @@ self.addEventListener("install", function (event) {
 self.addEventListener("activate", function (event) {
   event.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+      return Promise.all(keys.filter(function (k) { return k.indexOf("miso-pos-") === 0 && k !== CACHE; }).map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );
 });

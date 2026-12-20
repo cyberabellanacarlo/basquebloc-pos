@@ -2,21 +2,22 @@
 (function (global) {
   "use strict";
 
-  var DB_NAME = "basquebloc-pos";
+  var DB_NAME = "miso-pos";
   var DB_VER = 1;
   var DEFAULT_PIN = "1234";
   var db = null;
 
-  var SEED_CATEGORIES = ["Basque", "Cups", "Tarts", "Drinks"];
+  var SEED_CATEGORIES = ["Combos", "Coffee", "Fruit Soda", "Matcha", "Desserts"];
   var SEED_ITEMS = {
-    Basque: ["Classic Slice", "Classic 6\"", "Classic 8\"", "Ube Slice", "Matcha Slice", "Biscoff Slice", "Whole 4\""],
-    Cups: ["Strawberry Cup", "Classic Cup", "Blueberry Cup"],
-    Tarts: ["Classic Tart", "Cheesecake Tart"],
-    Drinks: ["Iced Latte", "Hot Americano", "Iced Tea"]
+    Combos: [["Coffee & Cheesecake",249],["Fruit & Brownies",229]],
+    Coffee: [["Americano",110],["Latte",115],["Spanish Latte",120],["Caramel Latte",120],["Dark Mocha",120]],
+    "Fruit Soda": [["Green Apple",89],["Mango",89],["Lychee",89],["Blueberry",89],["Sunrise",89]],
+    Matcha: [["Matcha Latte",160],["Dirty Matcha",170],["Matcha Sea Salt Cloud",180],["Strawberry Matcha",170],["Chocolate Matcha",170]],
+    Desserts: [["Cheesecake",null],["Brownies",null]]
   };
-  var FAVORITES = { "Classic Slice": 1, "Ube Slice": 1, "Strawberry Cup": 1, "Iced Latte": 1 };
-  var DEFAULT_CARE = "Best enjoyed within 3 days, kept chilled.";
-  var DEFAULT_FACEBOOK = "Basque Bloc Cheesecakes · facebook.com/BasqueBlocPH";
+  var FAVORITES = {"Coffee & Cheesecake":1,"Fruit & Brownies":1,"Spanish Latte":1,"Matcha Latte":1};
+  var DEFAULT_CARE = "";
+  var DEFAULT_FACEBOOK = "";
 
   function openDb() {
     return new Promise(function (resolve, reject) {
@@ -96,11 +97,14 @@
             items.put({
               id: "item-" + id + "-" + j,
               categoryId: id,
-              name: item,
-              priceCentavos: 0,
+              name: item[0],
+              priceCentavos: item[1] == null ? 0 : item[1]*100,
+              group: name === "Desserts" ? "Desserts" : "Beverages",
+              isCombo: name === "Combos",
+              components: [],
               position: j,
-              isExample: true,
-              favorite: !!FAVORITES[item],
+              isExample: item[1] == null,
+              favorite: !!FAVORITES[item[0]],
               soldOutDay: null
             });
           });
@@ -125,14 +129,6 @@
       return req(t.objectStore("kv").get("settings"));
     }).then(function (s) {
       s = s || defaultSettings();
-      /* Existing devices may still have a blank Facebook line — fill the default once. */
-      if (!String(s.facebook || "").trim()) {
-        s.facebook = DEFAULT_FACEBOOK;
-        return tx(["kv"], "readwrite", function (t) {
-          t.objectStore("kv").put(Object.assign({}, s, { key: "settings" }));
-          return s;
-        });
-      }
       return s;
     });
   }

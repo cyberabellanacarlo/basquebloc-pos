@@ -1,38 +1,22 @@
-# Basque Bloc POS (web)
+# MISO POS — Coffee & Dessert
 
-A basic, single-device, fully offline point-of-sale website for **The Basque Bloc**, Tagum, Philippines.
+MISO is a separate offline-first web POS based on the original Basque Bloc web POS v5.5. The emerald, vanilla cream, espresso, butter yellow and blush palette follows the updated MISO Kit. The original saved wordmark is cropped to exclude the retired Korean subtitle; English descriptor is rendered separately.
 
-After each sale the full receipt is shown large on screen so the customer can read it or take a photo. There is no printer and no Bluetooth in this version.
+## Setup
 
-Live: <https://cyberabellanacarlo.github.io/basquebloc-pos/>
+Serve over HTTPS or localhost, then add to your phone or tablet home screen. This version uses its own `miso-pos` IndexedDB database; Basque Bloc data remains in its original database. This is single-device storage, not cloud synchronization. Export your reports regularly. GCash and Maya are recorded manually, not gateway payment integrations.
 
-## On a tablet or phone
+Default settings PIN is 1234; change it before live use.
 
-1. Open the link in **Android Chrome** or **iPad Safari**.
-2. Add it to the Home Screen (browser menu → Add to Home Screen / Add to Dock).
-3. Use it from that icon so sales stay saved even without internet.
+1. Open Settings → Menu & prices.
+2. Products have a configurable revenue group / partner. Coffee, fruit soda and matcha initially belong to Beverages, and desserts to Desserts. Change the group to the actual partner name if needed.
+3. Edit the Coffee & Cheesecake (₱249) or Fruit & Brownies (₱229) combo. Select each actual product, its quantity, and the total peso share for that component in one combo. Shares must exactly equal the price; no guessed shares are prefilled. Add products and combo variants as needed. Dessert standalone prices remain unset until provided.
+4. Once valid, the combo becomes available at the counter. Checkout and the customer receipt show only the combined price. Order List shows the component quantities.
+5. History supports a report date. End of day shows total collected, payment channels, each partner's allocated revenue, product quantities, separate standalone vs combo revenue, and reconciliation. Combo totals are informational only, already included in product / partner totals.
+6. Export Orders CSV for payment reconciliation and Product CSV for allocation detail. Share snapshots are stored in each paid order, so menu edits do not change historical allocations.
 
-The first visit needs a connection so the app can download. After that it works offline.
+Prices are the confirmed MISO menu from the December 20 brand standards. No standalone dessert prices or partner shares have been assumed. The existing end-of-day action closes open preparation orders only on explicit confirmation; reporting remains available afterward.
 
-## What it does
+## QA
 
-- **Counter** — menu grid, cart with +/−, optional customer name, Pay.
-- **Checkout** — Cash (amount tendered, quick-cash bills, change) or GCash / Maya as a simple paid label. No discounts, no Senior/PWD, no VAT switch.
-- **On-screen receipt** — looks like a thermal slip: business name, order number, items, totals, payment, change, date and time, footer. Tap **New order** when the customer is done photographing it.
-- **Order List** — same device, Preparing → Ready · Call (speaks “Order 12, Anna, your order is ready!”) → Again / Done. Cards turn red after 8 minutes.
-- **History** — today’s sales, reopen a receipt, daily total, CSV export, end-of-day summary.
-- **Settings** (PIN, default **1234**) — set real prices (items start at ₱0 and show Sample), favorites, sold out today, receipt footer, change PIN.
-
-Menu names and branding match the Basque Bloc Android POS app. Set the real prices in Settings before a busy day.
-
-## Privacy
-
-Everything stays in this browser on this device (IndexedDB). There are no accounts, keys, or cloud backups in this version.
-
-## For developers
-
-This is a static PWA (no build step). Serve the folder over HTTPS or localhost.
-
-    python3 -m http.server 8787
-
-Inter is included under the SIL Open Font License. Shop logos come from the Basque Bloc POS app.
+Run unit checks: `node --test tests/allocation.test.cjs`. To exercise the browser smoke test, install Playwright and its Chromium browser, serve this directory (`python3 -m http.server 8877`), and run `node tests/miso-smoke.cjs`. Set CHROMIUM_PATH for a custom executable. Existing original Basque test cases are legacy reference tests, not the MISO test suite.

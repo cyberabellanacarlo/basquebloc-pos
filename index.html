@@ -3,23 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#071317">
+  <meta name="theme-color" content="#087C50">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Basque Bloc">
-  <meta name="description" content="Offline point of sale for The Basque Bloc, Tagum. Receipts stay on screen so customers can take a photo.">
-  <title>Basque Bloc POS</title>
+  <meta name="apple-mobile-web-app-title" content="MISO">
+  <meta name="description" content="Offline point of sale for MISO Coffee & Dessert, Tagum. Receipts stay on screen so customers can take a photo.">
+  <title>MISO POS</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
-  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="icon" type="image/svg+xml" sizes="192x192" href="assets/miso-mark.svg">
+  <link rel="apple-touch-icon" href="assets/miso-mark.svg">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div id="app">
     <header id="topbar">
       <div class="brand">
-        <img src="assets/b_gold.png" width="40" height="40" alt="">
-        <div class="brand-name">The Basque Bloc</div>
+        <img class="brand-wordmark" src="assets/miso-wordmark.svg" alt="MISO">
+        <div class="brand-name"><small>COFFEE &amp; DESSERT</small></div>
       </div>
       <div id="header-clock" aria-live="polite">
         <div class="tick" aria-hidden="true"></div>
@@ -117,7 +117,7 @@
       <!-- HISTORY -->
       <section class="view hidden" id="view-history">
         <div id="history-toolbar">
-          <button type="button" class="outline-btn" id="btn-export-csv">Export CSV</button>
+          <input type="date" id="report-day" aria-label="Report date"><button type="button" class="outline-btn" id="btn-export-csv">Orders CSV</button><button type="button" class="outline-btn" id="btn-export-allocation">Product CSV</button>
           <button type="button" class="gold-btn" id="btn-close-day">End of day</button>
         </div>
         <div id="history-summary"></div>
@@ -152,7 +152,7 @@
       <h2 id="edit-title">Edit item</h2>
       <div class="field"><label for="edit-name">Name</label><input id="edit-name" type="text" maxlength="40"></div>
       <div class="field"><label for="edit-price">Price (PHP)</label><input id="edit-price" type="text" inputmode="decimal" placeholder="0.00"></div>
-      <div class="toggle"><span>Favorite</span><button type="button" role="switch" id="edit-fav" aria-checked="false"><span></span></button></div>
+      <div class="field"><label for="edit-category">Category</label><select id="edit-category"></select></div><div class="field" id="edit-group-field"><label for="edit-group">Revenue group / partner</label><input id="edit-group" maxlength="40" placeholder="Beverages or Desserts"></div><div class="toggle"><span>Combo meal</span><button type="button" role="switch" id="edit-combo" aria-checked="false"><span></span></button></div><div id="combo-fields" class="hidden"><p class="msg">Allocate the selling price across actual products. Share is the total for that component per combo, not per piece. All shares must equal the combo price.</p><div id="component-rows"></div><button type="button" class="outline-btn" id="add-component">+ Add component</button><p id="allocation-check" class="msg"></p></div><div class="toggle"><span>Favorite</span><button type="button" role="switch" id="edit-fav" aria-checked="false"><span></span></button></div>
       <div class="toggle"><span>Sold out today</span><button type="button" role="switch" id="edit-sold" aria-checked="false"><span></span></button></div>
       <p class="msg" id="edit-msg"></p>
       <div class="row-actions">
@@ -167,7 +167,7 @@
     <div class="sheet">
       <h2 id="close-title">End of day</h2>
       <div id="close-summary"></div>
-      <p class="msg">Open orders still being prepared will be marked closed. Sales stay in History. Order numbers start again at 01 tomorrow.</p>
+      <p class="msg">Open orders still being prepared will be marked closed. Sales stay in History. Order numbers start again at 01 tomorrow. Closing requires explicit confirmation.</p>
       <div class="row-actions">
         <button type="button" class="outline-btn muted" id="btn-close-cancel">Back</button>
         <button type="button" class="gold-btn" id="btn-close-confirm">Close the day</button>
@@ -186,6 +186,7 @@
   <script src="js/storage.js"></script>
   <script src="js/cash.js"></script>
   <script src="js/receipt.js"></script>
+  <script src="js/allocation.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

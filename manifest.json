@@ -1,15 +1,19 @@
 {
-  "name": "Basque Bloc POS",
-  "short_name": "Basque Bloc",
-  "description": "Offline point of sale for The Basque Bloc, Tagum. Receipts stay on screen so customers can take a photo.",
+  "name": "MISO POS",
+  "short_name": "MISO",
+  "description": "Offline point of sale for MISO Coffee & Dessert, Tagum. Receipts stay on screen so customers can take a photo.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#071317",
-  "theme_color": "#071317",
+  "background_color": "#087C50",
+  "theme_color": "#087C50",
   "icons": [
-    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    {
+      "src": "assets/miso-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
   ]
 }

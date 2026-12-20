@@ -33,6 +33,7 @@
     lateTimer: null
   };
 
+  function safeText(s){var d=document.createElement("div");d.textContent=s;return d.innerHTML;}
   function $(id) { return document.getElementById(id); }
   function qaMode() { return location.search.indexOf("qa=1") !== -1; }
 
@@ -60,6 +61,22 @@
     }).length;
   }
 
+  var allocation = window.MISOAllocation;
+  function groupFor(item) {
+    var cat = state.menu.categories.find(function(c){return c.id===item.categoryId;});
+    return item.group || (cat && cat.name === "Desserts" ? "Desserts" : "Beverages");
+  }
+  function partsFor(item) {
+    return (item.components || []).map(function(p){
+      var product=state.menu.items.find(function(i){return i.id===p.itemId && !i.isCombo;});
+      return product && {itemId:product.id,name:product.name,group:groupFor(product),qty:p.qty,share:p.share};
+    }).filter(Boolean);
+  }
+  function comboReady(item) {
+    return allocation.validParts(partsFor(item),item.priceCentavos) &&
+      (item.components||[]).length===partsFor(item).length &&
+      partsFor(item).every(function(p){return !isSoldOut(state.menu.items.find(function(i){return i.id===p.itemId;}));});
+  }
   function isSoldOut(item) {
     return item.soldOutDay && item.soldOutDay === todayKey();
   }
@@ -596,28 +613,31 @@
     }
     items.forEach(function (item) {
       var sold = isSoldOut(item);
+      var unavailable = item.isCombo ? !comboReady(item) : item.isExample || item.priceCentavos <= 0;
       var b = document.createElement("button");
       b.type = "button";
       b.className = "item-card" + (sold ? " sold" : "");
-      b.disabled = sold;
+      b.disabled = !!(sold || unavailable);
+      b.dataset.combo = String(!!item.isCombo);
       b.setAttribute("data-item-id", item.id);
-      var tag = sold ? "Sold out" : (item.isExample ? "Sample" : "");
+      var tag = sold ? "Sold out" : unavailable ? (item.isCombo ? "Set allocation" : "Set price") : (item.isCombo ? "Combo" : "");
       b.innerHTML = '<div class="item-name"></div><div class="item-meta">' +
         (tag ? '<span class="tag"></span>' : "<span></span>") +
         '<span class="item-price"></span></div>';
       b.querySelector(".item-name").textContent = item.name;
       if (tag) b.querySelector(".tag").textContent = tag;
       b.querySelector(".item-price").textContent = money.peso(item.priceCentavos);
-      if (!sold) b.addEventListener("click", function () { addToCart(item); });
+      if (!sold && !unavailable) b.addEventListener("click", function () { addToCart(item); });
       grid.appendChild(b);
     });
     fitMoneyAmounts(grid);
   }
 
   function addToCart(item) {
+    if (isSoldOut(item) || (item.isCombo ? !comboReady(item) : item.isExample || item.priceCentavos<=0)) return;
     var found = state.cart.filter(function (ln) { return ln.itemId === item.id; })[0];
     if (found) found.qty += 1;
-    else state.cart.push({ itemId: item.id, name: item.name, qty: 1, unitCentavos: item.priceCentavos, isExample: !!item.isExample });
+    else state.cart.push({ itemId: item.id, name: item.name, qty: 1, unitCentavos: item.priceCentavos, group:groupFor(item), parts:item.isCombo ? partsFor(item) : [] });
     renderCart();
   }
 
@@ -776,14 +796,14 @@
   }
 
   function confirmPay() {
-    if (!state.cart.length) return;
+    if (!state.cart.length || $("btn-confirm-pay").disabled) return;
     var total = cartTotal();
     var isCash = state.payMethod === "CASH";
     var tend = isCash ? tenderedCentavos() : total;
     var ch = isCash ? cash.change(total, tend) : 0;
     if (isCash && (tend == null || ch == null)) { renderPay(); return; }
     var lines = state.cart.map(function (ln) {
-      return { qty: ln.qty, name: ln.name, unitCentavos: ln.unitCentavos, lineCentavos: ln.qty * ln.unitCentavos };
+      return { itemId:ln.itemId, group:ln.group, parts:ln.parts, qty: ln.qty, name: ln.name, unitCentavos: ln.unitCentavos, lineCentavos: ln.qty * ln.unitCentavos };
     });
     $("btn-confirm-pay").disabled = true;
     return storage.recordSale({
@@ -915,7 +935,7 @@
       else if (s.status === "PICKED_UP") tag = "Done · " + waitLabel(s.statusAtMillis, now) + " ago";
       else if (s.status === "CLOSED") tag = "Closed";
       else tag = waitLabel(s.paidAt, now);
-      var items = s.lines.map(function (ln) { return ln.qty + " × " + ln.name; }).join(", ");
+      var items = s.lines.map(function (ln) { return ln.qty + " × " + ln.name + (ln.parts && ln.parts.length ? " (" + ln.parts.map(function(p){return p.qty*ln.qty+" × "+p.name;}).join(", ") + ")" : ""); }).join(", ");
       el.innerHTML =
         '<div class="order-top">' +
           '<div><div class="order-no"></div><div class="order-name"></div></div>' +
@@ -985,24 +1005,44 @@
   }
 
   /* ---------- history / close day ---------- */
+  function reportDay(){return $("report-day").value || todayKey();}
+  function reportSales(day){return state.sales.filter(function(s){return s.dayKey===day && s.status!=="CANCELED";});}
+  function appendAllocations(root,sales){
+    var result=allocation.report(sales);
+    var card=document.createElement("div");card.className="allocation-report";
+    function heading(t){var h=document.createElement("h3");h.textContent=t;card.appendChild(h);}
+    function row(label,value){var d=document.createElement("div");d.className="report-row";var a=document.createElement("span");a.textContent=label;var b=document.createElement("strong");b.textContent=value;d.append(a,b);card.appendChild(d);}
+    heading("Revenue by partner / group");
+    if(!result.groups.length) row("No sales","—");
+    result.groups.forEach(function(g){row(g.name,money.pesoExact(g.amount));});
+    row("Allocated total",money.pesoExact(result.allocated));
+    row("Reconciliation",result.allocated===result.gross?"Balanced":"Difference: "+money.pesoExact(result.gross-result.allocated));
+    heading("Product sales");
+    result.products.forEach(function(p){row(p.name+" · "+p.group+" · "+p.qty+" pcs ("+p.singleQty+" single / "+p.comboQty+" combo)",money.pesoExact(p.amount));row("  Standalone / combo revenue",money.pesoExact(p.single)+" / "+money.pesoExact(p.combo));});
+    if(result.combos.length){heading("Combo sales (already included above)");result.combos.forEach(function(c){row(c.name+" × "+c.qty,money.pesoExact(c.amount));});}
+    root.appendChild(card);
+  }
   function renderHistory() {
-    var day = todayKey();
-    var sales = todaySales();
+    var day = reportDay();
+    $("report-day").value=day;
+    $("btn-close-day").disabled=day!==todayKey();
+    var sales = reportSales(day);
     var sum = receipt.summarize(day, state.sales);
     $("history-summary").innerHTML =
-      '<div class="lbl">Today · ' + day + '</div>' +
+      '<div class="lbl">Sales · ' + day + '</div>' +
       '<div class="sum-grid" style="margin-top:10px">' +
         '<div><div class="sum-k">Orders</div><div class="sum-v">' + sum.orderCount + '</div></div>' +
         '<div><div class="sum-k">Total</div><div class="sum-v money-amt">' + money.peso(sum.grossCentavos) + '</div></div>' +
         '<div><div class="sum-k">Cash</div><div class="sum-v money-amt">' + money.peso(sum.cashCentavos) + '</div></div>' +
         '<div><div class="sum-k">GCash</div><div class="sum-v money-amt">' + money.peso(sum.gcashCentavos) + '</div></div>' +
         '<div><div class="sum-k">Maya</div><div class="sum-v money-amt">' + money.peso(sum.mayaCentavos) + '</div></div>' +
-        '<div><div class="sum-k">Best seller</div><div class="sum-v" style="font-size:16px">' + (sum.bestSeller ? (sum.bestSeller.name + " · " + sum.bestSeller.qty) : "—") + '</div></div>' +
+        '<div><div class="sum-k">Best seller</div><div class="sum-v" style="font-size:16px">' + (sum.bestSeller ? (safeText(sum.bestSeller.name) + " · " + sum.bestSeller.qty) : "—") + '</div></div>' +
       '</div>';
+    appendAllocations($("history-summary"),sales);
     var box = $("history-list");
     box.innerHTML = "";
     if (!sales.length) {
-      box.innerHTML = '<p class="empty">No sales yet today.</p>';
+      box.innerHTML = '<p class="empty">No sales for this date.</p>';
       fitMoneyAmounts($("view-history") || document);
       return;
     }
@@ -1033,12 +1073,14 @@
         '<div><div class="sum-k">GCash</div><div class="sum-v money-amt">' + money.peso(sum.gcashCentavos) + '</div></div>' +
         '<div><div class="sum-k">Maya</div><div class="sum-v money-amt">' + money.peso(sum.mayaCentavos) + '</div></div>' +
       '</div>' +
-      (sum.bestSeller ? '<p class="msg">Best seller: ' + sum.bestSeller.name + " (" + sum.bestSeller.qty + ")</p>" : "");
+      (sum.bestSeller ? '<p class="msg">Best seller: ' + safeText(sum.bestSeller.name) + " (" + sum.bestSeller.qty + ")</p>" : "");
+    appendAllocations($("close-summary"),reportSales(day));
     $("close-modal").classList.remove("hidden");
     fitMoneyAmounts($("close-modal") || document);
   }
 
   function confirmCloseDay() {
+    if ($("close-modal").classList.contains("hidden") || reportDay()!==todayKey()) return;
     var now = Date.now();
     var day = todayKey();
     var jobs = state.sales.filter(function (s) {
@@ -1132,7 +1174,7 @@
       b.classList.toggle("on", b.getAttribute("data-stab") === state.settingsTab);
     });
     if (state.settingsTab === "menu") {
-      box.innerHTML = '<p class="msg">Prices start at ₱0 with a Sample tag until you set the real price. Editing an item removes the tag.</p>' +
+      box.innerHTML = '<p class="msg">Set product prices and revenue groups. For combos, choose the components and assign each a peso share. Combos cannot be sold until the shares match the selling price.</p>' +
         '<div class="row-actions" style="margin-bottom:12px"><button type="button" class="gold-btn" id="btn-add-item">Add item</button></div>' +
         '<div id="editor-list"></div>';
       var list = $("editor-list");
@@ -1147,7 +1189,7 @@
           row.className = "edit-card hist-card";
           row.innerHTML = '<div><div class="edit-name"></div><div class="hist-sub"></div></div><div class="edit-price"></div>';
           row.querySelector(".edit-name").textContent = item.name + (item.favorite ? " ★" : "");
-          row.querySelector(".hist-sub").textContent = (item.isExample ? "Sample · " : "") + (isSoldOut(item) ? "Sold out today" : "On the menu");
+          row.querySelector(".hist-sub").textContent = (item.isCombo ? (comboReady(item) ? "Allocation ready · " : "Allocation needed · ") : (item.isExample ? "Price needed · " : groupFor(item)+" · ")) + (isSoldOut(item) ? "Sold out today" : "On the menu");
           row.querySelector(".edit-price").textContent = money.peso(item.priceCentavos);
           row.addEventListener("click", function () { openEdit(item); });
           list.appendChild(row);
@@ -1213,11 +1255,40 @@
     });
   }
 
+  function updateAllocationCheck(){
+    var price=money.parse($("edit-price").value);
+    var shares=Array.from($("component-rows").querySelectorAll(".component-share")).map(function(el){return money.parse(el.value);});
+    var total=shares.reduce(function(n,v){return n+(v||0);},0);
+    $("allocation-check").textContent="Allocated "+money.pesoExact(total)+" / "+money.pesoExact(price||0)+(price===total&&price>0&&shares.every(function(x){return x!==null;})?" · matched":" · check shares");
+  }
+  function addComponentRow(part){
+    var d=document.createElement("div");d.className="component-row";
+    d.innerHTML='<label>Product<select class="component-product"><option value="">Choose product</option></select></label><label>Qty<input type="number" min="1" max="999" step="1" class="component-qty" value="1"></label><label>Share ₱<input class="component-share" inputmode="decimal" placeholder="0.00"></label><button type="button" aria-label="Remove component">×</button>';
+    state.menu.items.filter(function(i){return !i.isCombo && (!state.editingItem || i.id!==state.editingItem.id);}).forEach(function(i){
+      var o=document.createElement("option");o.value=i.id;o.textContent=i.name+" · "+groupFor(i);d.querySelector("select").appendChild(o);
+    });
+    if(part){d.querySelector("select").value=part.itemId;d.querySelector(".component-qty").value=part.qty;d.querySelector(".component-share").value=money.plain(part.share);}
+    d.querySelector("button").onclick=function(){d.remove();updateAllocationCheck();};
+    d.addEventListener("input",updateAllocationCheck);
+    $("component-rows").appendChild(d);
+    updateAllocationCheck();
+  }
+  function toggleComboFields(on){
+    setSwitch($("edit-combo"),on);$("combo-fields").classList.toggle("hidden",!on);$("edit-group-field").classList.toggle("hidden",on);
+    if(on && !$("component-rows").children.length){addComponentRow();addComponentRow();}
+  }
   function openEdit(item) {
     state.editingItem = item;
     $("edit-title").textContent = item ? "Edit item" : "Add item";
     $("edit-name").value = item ? item.name : "";
     $("edit-price").value = item ? money.plain(item.priceCentavos) : "0.00";
+    $("edit-category").replaceChildren();
+    state.menu.categories.forEach(function(c){var o=document.createElement("option");o.value=c.id;o.textContent=c.name;$("edit-category").appendChild(o);});
+    $("edit-category").value=item?item.categoryId:state.menu.categories[1].id;
+    $("edit-group").value=item?groupFor(item):"Beverages";
+    $("component-rows").replaceChildren();
+    (item && item.components || []).forEach(addComponentRow);
+    toggleComboFields(!!(item&&item.isCombo));
     setSwitch($("edit-fav"), !!(item && item.favorite));
     setSwitch($("edit-sold"), !!(item && isSoldOut(item)));
     $("edit-msg").textContent = "";
@@ -1235,33 +1306,28 @@
     var price = money.parse($("edit-price").value);
     var out = $("edit-msg");
     if (!name) { out.className = "msg bad"; out.textContent = "Please enter a name."; return Promise.resolve(); }
-    if (price == null || price < 0) { out.className = "msg bad"; out.textContent = "Enter a valid price, for example 150 or 150.00."; return Promise.resolve(); }
+    if (!Number.isSafeInteger(price) || price < 0) { out.className = "msg bad"; out.textContent = "Enter a valid price, for example 150 or 150.00."; return Promise.resolve(); }
     var fav = $("edit-fav").classList.contains("on");
     var sold = $("edit-sold").classList.contains("on");
     var job;
+    var isCombo=$("edit-combo").classList.contains("on");
+    var group=$("edit-group").value.trim();
+    var cat=state.menu.categories.find(function(c){return c.id===$("edit-category").value;});
+    var components=[];
+    if(isCombo){
+      components=Array.from($("component-rows").children).map(function(row){
+        var id=row.querySelector("select").value, product=state.menu.items.find(function(i){return i.id===id&&!i.isCombo;});
+        return {itemId:id,name:product&&product.name,group:product&&groupFor(product),qty:Number(row.querySelector(".component-qty").value),share:row.querySelector(".component-share").value.trim() ? money.parse(row.querySelector(".component-share").value) : null};
+      });
+      if(!allocation.validParts(components,price)){out.className="msg bad";out.textContent="Choose at least two different products with valid quantities and amounts matching the combo price.";return Promise.resolve();}
+    } else if(!group){out.className="msg bad";out.textContent="Enter a revenue group or partner.";return Promise.resolve();}
+    if(!cat){out.className="msg bad";out.textContent="Choose a category.";return Promise.resolve();}
+    var fields={name:name,priceCentavos:price,categoryId:cat.id,group:isCombo?"":group,isCombo:isCombo,components:components,isExample:!isCombo&&price===0,favorite:fav,soldOutDay:sold?todayKey():null};
     if (state.editingItem) {
-      var next = Object.assign({}, state.editingItem, {
-        name: name,
-        priceCentavos: price,
-        favorite: fav,
-        soldOutDay: sold ? todayKey() : null,
-        isExample: false
-      });
-      job = storage.putItem(next);
+      job=storage.putItem(Object.assign({},state.editingItem,fields));
     } else {
-      var cat = state.menu.categories[0];
-      if (!cat) { out.className = "msg bad"; out.textContent = "Add a category first."; return Promise.resolve(); }
-      var pos = state.menu.items.filter(function (i) { return i.categoryId === cat.id; }).length;
-      job = storage.putItem({
-        id: storage.nid("item-"),
-        categoryId: cat.id,
-        name: name,
-        priceCentavos: price,
-        position: pos,
-        isExample: false,
-        favorite: fav,
-        soldOutDay: sold ? todayKey() : null
-      });
+      var pos=state.menu.items.filter(function(i){return i.categoryId===cat.id;}).length;
+      job=storage.putItem(Object.assign({id:storage.nid("item-"),position:pos},fields));
     }
     return job.then(function () { return reloadMenu(); }).then(function () { closeEdit(); });
   }
@@ -1390,7 +1456,12 @@
     });
 
     $("btn-export-csv").addEventListener("click", function () {
-      receipt.downloadCsv(todaySales(), todayKey());
+      receipt.downloadCsv(reportSales(reportDay()), reportDay());
+    });
+    $("report-day").addEventListener("change",renderHistory);
+    $("btn-export-allocation").addEventListener("click",function(){
+      var url=URL.createObjectURL(new Blob([allocation.csv(reportSales(reportDay()))],{type:"text/csv;charset=utf-8"}));
+      var a=document.createElement("a");a.href=url;a.download="MISO_Product_Allocation_"+reportDay()+".csv";document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(url);a.remove();},500);
     });
     $("btn-close-day").addEventListener("click", openCloseDay);
     $("btn-close-cancel").addEventListener("click", function () { $("close-modal").classList.add("hidden"); });
@@ -1398,6 +1469,14 @@
     $("btn-pin-cancel").addEventListener("click", closePin);
     $("btn-edit-cancel").addEventListener("click", closeEdit);
     $("btn-edit-save").addEventListener("click", saveEdit);
+    $("edit-combo").addEventListener("click",function(){toggleComboFields(!$("edit-combo").classList.contains("on"));});
+    $("add-component").addEventListener("click",function(){addComponentRow();});
+    $("edit-price").addEventListener("input",updateAllocationCheck);
+    $("edit-category").addEventListener("change",function(){
+      var c=state.menu.categories.find(function(x){return x.id===$("edit-category").value;});
+      if(c&&c.name==="Combos")toggleComboFields(true);
+      if(c&&c.name==="Desserts"&&$("edit-group").value==="Beverages")$("edit-group").value="Desserts";
+    });
     $("btn-edit-delete").addEventListener("click", deleteEdit);
     $("edit-fav").addEventListener("click", function () { setSwitch($("edit-fav"), !$("edit-fav").classList.contains("on")); });
     $("edit-sold").addEventListener("click", function () { setSwitch($("edit-sold"), !$("edit-sold").classList.contains("on")); });
