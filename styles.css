@@ -666,3 +666,19 @@ body.receipt-open #topbar { display: none; }
 body[data-device-mode="production"] #nav>button:not(#nav-counter),body[data-device-mode="customer"] #nav>button:not(#nav-counter){display:none}
 body[data-device-mode="production"] #settings-tabs>button:not([data-stab="stations"]):not([data-stab="pin"]),body[data-device-mode="customer"] #settings-tabs>button:not([data-stab="stations"]):not([data-stab="display"]):not([data-stab="pin"]){display:none}
 @media(max-width:650px){.station-promo{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;gap:4px;padding:12px}.station-promo-copy h2{font-size:36px}.station-board,.station-kitchen{gap:8px}.station-column,.station-lane{padding:10px;border-radius:12px}.station-numbers{grid-template-columns:1fr}.station-ticket{padding:9px}.station-settings #station-mode-buttons{grid-template-columns:1fr}.station-status{font-size:11px}.station-top{gap:8px}}
+
+/* Rear-facing price display: active sale only, readable from the other side of the counter. */
+body[data-device-mode="customer"] .station-top h1 {font-size:clamp(18px,2.6vw,30px)}
+.station-checkout{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);gap:18px;flex:1;min-height:0;overflow:hidden}
+.station-checkout-list{background:#FFFDF8;border-radius:24px;padding:clamp(14px,2.3vw,32px);display:flex;flex-direction:column;min-height:0;min-width:0}
+.station-checkout-list h2{font-size:clamp(26px,4vw,52px);letter-spacing:-.045em;margin:0 0 18px}
+.station-price-scroll{overflow:auto;min-height:0;flex:1}
+.station-price-row{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(35px,.4fr) minmax(0,.9fr) minmax(0,.95fr);gap:10px;align-items:center;padding:18px 0;border-bottom:1px solid #E3DBCF;font-size:clamp(14px,1.8vw,24px);font-variant-numeric:tabular-nums}
+.station-price-row>*{overflow-wrap:anywhere;min-width:0}
+.station-price-row>*:nth-child(n+2){text-align:right}
+.station-price-head{font-size:clamp(11px,1.25vw,16px);color:#655e52;font-weight:700;padding:8px 0}
+.station-checkout-total{background:#087C50;color:#F7EFE4;border-radius:24px;padding:clamp(16px,3vw,36px);display:flex;justify-content:center;flex-direction:column;gap:16px;min-width:0}
+.station-total-label{font-size:clamp(19px,3vw,36px);font-weight:700}
+.station-grand-total{font-size:clamp(32px,6.7vw,100px);font-weight:800;letter-spacing:-.07em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;line-height:1.05}
+.station-change{font-size:clamp(17px,2.1vw,28px);font-weight:600;margin:0}.station-thanks{font-size:clamp(20px,3vw,40px);font-weight:800;color:#F4D674;margin-top:16px}
+@media(max-width:650px),(orientation:portrait){.station-checkout{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;gap:10px}.station-checkout-total{gap:8px;padding:18px}.station-grand-total{font-size:clamp(38px,10vw,72px)}.station-price-row{padding:12px 0}.station-checkout-list h2{margin-bottom:8px}.station-checkout-list{padding:14px}.station-thanks{margin-top:4px}}

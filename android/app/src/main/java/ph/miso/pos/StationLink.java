@@ -8,7 +8,7 @@ import java.security.SecureRandom;
 import java.util.*;
 import java.util.concurrent.*;
 
-/** Local-only, role-key-authenticated order board. No sales/payment data in snapshots. */
+/** Local-only, role-key-authenticated order board. Only current checkout prices or production tickets; no ledger or payment identifiers. */
 final class StationLink {
     static final int PORT=8789, MAX=262144;
     private volatile ServerSocket server;
@@ -60,7 +60,8 @@ final class StationLink {
                 else if(published==0||System.currentTimeMillis()-published>8000){res.put("error","Cashier is not active");}
                 else {
                     JSONObject data=new JSONObject(snapshot);
-                    if(viewer){JSONArray safe=new JSONArray(),orders=data.optJSONArray("orders");if(orders!=null)for(int i=0;i<orders.length();i++){JSONObject o=orders.getJSONObject(i);safe.put(new JSONObject().put("orderNo",o.optString("orderNo")).put("status",o.optString("status")));}data.put("orders",safe);}
+                    if(viewer){data.remove("orders");}
+                    else {data.remove("checkout");}
                     JSONObject cmd=q.optJSONObject("command");
                     if(cmd!=null&&staff){
                         String id=cmd.optString("id"),sale=cmd.optString("saleId"),action=cmd.optString("action");

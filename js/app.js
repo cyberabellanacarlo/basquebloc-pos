@@ -100,6 +100,7 @@
     document.body.classList.toggle("receipt-open", name === "receipt");
     if (name !== "receipt") closeCustomerView();
     if (name === "receipt") setTimeout(fitSlip, 30);
+    stations.refresh();
   }
 
   function applyCenteredScale(shell, w, h, scale) {
@@ -791,6 +792,7 @@
     $("cart-total").textContent = money.peso(cartTotal());
     $("btn-pay").disabled = state.cart.length === 0;
     fitMoneyAmounts($("view-counter") || document);
+    stations.refresh();
   }
 
   /* ---------- pay ---------- */
@@ -1934,6 +1936,19 @@
     }
   };
 
+  function customerCheckout() {
+    var sale=state.currentSale;
+    var paid=state.view==="receipt"&&!state.receiptFromHistory&&sale&&Date.now()-sale.paidAt<15000;
+    var lines=paid?sale.lines:state.cart;
+    if(!lines.length)return {phase:"idle",lines:[],totalCentavos:0};
+    return {
+      phase:paid?"paid":"order",
+      lines:lines.map(function(l){return {name:l.name,qty:l.qty,unitCentavos:l.unitCentavos,lineCentavos:l.qty*l.unitCentavos};}),
+      totalCentavos:paid?sale.totalCentavos:cartTotal(),
+      changeCentavos:paid&&sale.paymentType==="CASH"?sale.changeCentavos:null
+    };
+  }
+
   function boot() {
     wire();
     storage.init().then(function () {
@@ -1950,7 +1965,7 @@
       requestPersist();
       showView("counter");
       stations.init({
-        settings:()=>state.settings,sales:()=>state.sales,playlist:playlist,slideSeconds:slideSeconds,
+        settings:()=>state.settings,sales:()=>state.sales,checkout:customerCheckout,playlist:playlist,slideSeconds:slideSeconds,
         save:partial=>storage.setSettings(partial).then(next=>{state.settings=next;return next;}),
         hasCart:()=>state.cart.length>0||state.view==="pay",
         unlock:()=>openPin("station"),closeSettings:()=>{state.settingsUnlocked=false;showView("counter");},

@@ -1,5 +1,5 @@
 /* Versioned cache. Sales and the menu live in IndexedDB and are never stored or cleared here. */
-var CACHE = "miso-pos-v1-2";
+var CACHE = "miso-pos-v1-3";
 var SHELL = [
   "./",
   "./index.html",

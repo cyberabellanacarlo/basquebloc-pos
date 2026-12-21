@@ -38,14 +38,14 @@ jobs:
       - name: Verify APK signature and package
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/MISO-POS-v1.2.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/MISO-POS-v1.2.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging dist/MISO-POS-v1.2.apk
-          sha256sum dist/MISO-POS-v1.2.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/MISO-POS-v1.3.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/MISO-POS-v1.3.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging dist/MISO-POS-v1.3.apk
+          sha256sum dist/MISO-POS-v1.3.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: MISO-POS-v1.2
-          path: dist/MISO-POS-v1.2.apk
+          name: MISO-POS-v1.3
+          path: dist/MISO-POS-v1.3.apk
   customer-screenshots:
     runs-on: ubuntu-latest
     timeout-minutes: 10
