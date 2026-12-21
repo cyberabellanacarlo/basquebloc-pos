@@ -591,3 +591,37 @@ body.receipt-open #topbar { display: none; }
 .slip-logo {width:110px;max-height:48px;object-fit:contain;}
 .slip-brand {display:none;}
 @media(max-width:600px){.brand-wordmark{width:78px;height:27px}.brand-name{display:none}}
+
+/* MISO customer display — artwork is contained, never cropped by screen aspect ratio. */
+#customer-overlay.promo-mode {background:#087C50;color:#F7EFE4;}
+#customer-overlay.promo-mode #customer-stage {padding:0;cursor:pointer;}
+#customer-overlay.promo-mode #btn-customer-close {position:absolute;right:12px;top:12px;min-width:0;min-height:36px;margin:0;padding:8px 12px;background:rgba(37,36,31,.78);border:0;color:#fff;font-size:12px;z-index:2;}
+.promo-screen {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);height:100%;width:100%;overflow:hidden;background:#087C50;}
+.promo-art {min-width:0;min-height:0;background:#F7EFE4;display:flex;align-items:center;justify-content:center;padding:12px;}
+.promo-art img {display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;border-radius:12px;}
+.promo-information {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;padding:clamp(22px,5vw,70px);gap:clamp(12px,3vh,28px);}
+.promo-logo {width:clamp(115px,22vw,290px);height:auto;border-radius:9px;background:#F7EFE4;padding:7px;}
+.promo-descriptor {font-size:clamp(10px,1.2vw,14px);letter-spacing:.16em;color:#F7EFE4;font-weight:700;}
+.promo-eyebrow {color:#F4D674;font-size:clamp(12px,1.5vw,16px);font-weight:700;}
+.promo-feature h2 {font-size:clamp(28px,4.3vw,64px);font-weight:800;line-height:1.04;letter-spacing:-.055em;margin:12px 0;overflow-wrap:anywhere;color:#F7EFE4;}
+.promo-price {color:#F4D674;font-weight:800;font-size:clamp(28px,4.8vw,68px);line-height:1;}
+.promo-dots {display:flex;gap:8px;}
+.promo-dots span {background:rgba(247,239,228,.45);width:7px;height:7px;border-radius:100px;}
+.promo-dots .active {width:23px;background:#F4D674;}
+.promo-note {font-size:12px;color:#F7EFE4;}
+.promo-edit-row {display:flex;align-items:center;gap:12px;padding:8px;border-bottom:1px solid var(--line);}
+.promo-edit-row img {width:62px;height:72px;object-fit:contain;background:#F7EFE4;border-radius:8px;}
+.promo-edit-row span {flex:1;min-width:0;overflow-wrap:anywhere;font-size:14px;}
+@media (orientation:portrait) {
+  .promo-screen {grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;}
+  .promo-art {padding:0;}
+  .promo-art img {border-radius:0;}
+  .promo-information {padding:12px 20px 18px;gap:5px;align-items:center;text-align:center;}
+  .promo-logo {width:84px;padding:3px;display:none;}
+  .promo-descriptor {display:none;}
+  .promo-eyebrow {font-size:10px;}
+  .promo-feature h2 {font-size:24px;margin:3px 0;}
+  .promo-price {font-size:26px;}
+  .promo-note {font-size:10px;}
+}
+@media (orientation:landscape) and (max-height:420px) {.promo-information{gap:9px;padding:16px}.promo-logo{width:115px}.promo-feature h2{font-size:30px;margin:5px 0}.promo-price{font-size:33px}.promo-note{font-size:10px}}

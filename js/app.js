@@ -83,6 +83,7 @@
 
   function showView(name) {
     state.view = name;
+    lastInteraction=Date.now();
     ["counter", "pay", "receipt", "orders", "history", "settings"].forEach(function (v) {
       $("view-" + v).classList.toggle("hidden", v !== name);
     });
@@ -532,8 +533,104 @@
     }
   }
 
+  var promoTimer = null, promoIndex = 0, lastInteraction = Date.now();
+  var busyImport = false;
+  function playlist() {
+    var saved = state.settings && state.settings.customerPromos;
+    return Array.isArray(saved) && saved.length ? saved : window.MISO_PROMOS;
+  }
+  function idleSeconds() {
+    var n = Number(state.settings && state.settings.idleSeconds);
+    return [0,15,30,45,60,120].indexOf(n) >= 0 ? n : 45;
+  }
+  function slideSeconds() {
+    var n = Number(state.settings && state.settings.slideSeconds);
+    return [5,8,10,15,20].indexOf(n) >= 0 ? n : 8;
+  }
+  function stopPromo() {
+    if (promoTimer) clearInterval(promoTimer);
+    promoTimer = null;
+  }
+  function renderPromo() {
+    var slides=playlist(), slide=slides[promoIndex % slides.length];
+    var mount=$("customer-mount");
+    mount.innerHTML='<div class="promo-screen"><div class="promo-art"><img alt=""></div><div class="promo-information"><img class="promo-logo" src="assets/miso-wordmark.svg" alt="MISO"><div class="promo-descriptor">COFFEE &amp; DESSERT</div><div class="promo-feature"><div class="promo-eyebrow">Featured today</div><h2></h2><div class="promo-price"></div></div><div class="promo-dots" aria-hidden="true"></div><div class="promo-note">Tap anywhere to return to the counter</div></div></div>';
+    var pic=mount.querySelector(".promo-art img");
+    pic.src=slide.src;pic.alt=slide.name||"MISO promotion";
+    var feature=mount.querySelector(".promo-feature");
+    var item=slide.product && state.menu.items.find(function(i){return i.name===slide.product;});
+    feature.querySelector("h2").textContent=slide.product || "Coffee, dessert & good moods.";
+    if(item && item.priceCentavos>0 && !isSoldOut(item)) {
+      feature.querySelector(".promo-price").textContent=money.peso(item.priceCentavos);
+    }
+    if(!slide.product) feature.querySelector(".promo-eyebrow").textContent="Welcome to MISO";
+    slides.forEach(function(_,i){var dot=document.createElement("span");dot.className=i===promoIndex % slides.length?"active":"";mount.querySelector(".promo-dots").appendChild(dot);});
+  }
+  function openIdleDisplay(manual) {
+    if (!state.settings || state.customerOpen || !playlist().length) return;
+    state.customerOpen=true;
+    state.customerMode="idle";
+    $("customer-overlay").classList.add("promo-mode");
+    $("customer-overlay").setAttribute("aria-label","MISO customer promotions");
+    $("customer-overlay").classList.remove("hidden");
+    $("btn-customer-close").textContent="Return to POS";
+    promoIndex=0;renderPromo();stopPromo();
+    promoTimer=setInterval(function(){promoIndex++;renderPromo();},slideSeconds()*1000);
+    if(manual) tryFullscreen($("customer-overlay"));
+    if(window.MisoAndroid && window.MisoAndroid.keepScreenOn) window.MisoAndroid.keepScreenOn(true);
+  }
+  function idleTick() {
+    var seconds=idleSeconds();
+    if(!seconds || !state.settings || state.view!=="counter" || state.cart.length || state.customerName || state.customerOpen || document.hidden || document.querySelector(".modal:not(.hidden)")) return;
+    if(Date.now()-lastInteraction>=seconds*1000)openIdleDisplay(false);
+  }
+  function updateDisplaySettings(partial, message) {
+    return storage.setSettings(partial).then(function(next){state.settings=next;renderSettings();$("display-message").textContent=message||"Saved.";}).catch(function(){$("display-message").textContent="Could not save the display settings.";});
+  }
+  function addPromoFiles(files) {
+    var accepted=Array.from(files||[]).filter(function(f){return /^image\/(jpeg|png|webp)$/.test(f.type)&&f.size<=4*1024*1024;}).slice(0,10);
+    if(!accepted.length){$("display-message").textContent="Choose JPG, PNG or WebP images up to 4 MB each.";return;}
+    if(busyImport)return;busyImport=true;
+    Promise.all(accepted.map(function(f){return new Promise(function(resolve,reject){var r=new FileReader();r.onload=function(){resolve({src:r.result,name:f.name});};r.onerror=reject;r.readAsDataURL(f);});})).then(receivePromos).catch(function(){$("display-message").textContent="Unable to import images.";}).finally(function(){busyImport=false;});
+  }
+  function receivePromos(photos) {
+    if(state.settingsTab!=="display" || state.view!=="settings")return Promise.resolve();
+    var custom=(Array.isArray(state.settings.customerPromos)?state.settings.customerPromos:[]).slice();
+    photos=Array.isArray(photos)?photos:[];
+    photos=photos.filter(function(p){return p && typeof p.src==="string" && /^data:image\/(jpeg|png|webp);base64,/.test(p.src) && p.src.length<=5600000;});
+    var next=custom.concat(photos).slice(0,10);
+    if(!photos.length || next.reduce(function(n,p){return n+p.src.length;},0)>20000000){$("display-message").textContent="Image limit reached. Use up to 10 images under 15 MB total.";return Promise.resolve();}
+    return updateDisplaySettings({customerPromos:next},"Campaign images saved on this device.");
+  }
+  window.misoReceivePromos=receivePromos;
+
+  function renderDisplaySettings(box) {
+    box.innerHTML='<div class="field"><label for="idle-seconds">Show promotions automatically after</label><select id="idle-seconds"><option value="0">Off (manual display only)</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">1 minute</option><option value="120">2 minutes</option></select></div><div class="field"><label for="slide-seconds">Time per image</label><select id="slide-seconds"><option value="5">5 seconds</option><option value="8">8 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option></select></div><div class="row-actions"><button type="button" class="gold-btn" id="promo-add">Add social layouts</button><button type="button" class="outline-btn" id="promo-preview">Preview display</button><button type="button" class="outline-btn" id="promo-reset">Restore MISO artwork</button></div><input class="hidden" id="promo-file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple><p class="msg" id="display-message">New uploads replace the starter artwork and are stored offline. Use JPG, PNG or WebP.</p><div id="promo-editor"></div>';
+    $("idle-seconds").value=String(idleSeconds());$("slide-seconds").value=String(slideSeconds());
+    $("idle-seconds").onchange=function(){updateDisplaySettings({idleSeconds:Number(this.value)});};
+    $("slide-seconds").onchange=function(){updateDisplaySettings({slideSeconds:Number(this.value)});};
+    $("promo-add").onclick=function(){if(window.MisoAndroid && window.MisoAndroid.pickPromos)window.MisoAndroid.pickPromos();else $("promo-file-input").click();};
+    $("promo-file-input").onchange=function(){addPromoFiles(this.files);};
+    $("promo-preview").onclick=function(){openIdleDisplay(true);};
+    $("promo-reset").onclick=function(){updateDisplaySettings({customerPromos:null},"Starter artwork restored.");};
+    playlist().forEach(function(p,i){
+      var row=document.createElement("div");row.className="promo-edit-row";
+      var img=document.createElement("img");img.src=p.src;img.alt=p.name||"Promotion";row.appendChild(img);
+      var name=document.createElement("span");name.textContent=p.name||"Promotion";row.appendChild(name);
+      if(Array.isArray(state.settings.customerPromos)&&state.settings.customerPromos.length){
+        var remove=document.createElement("button");remove.type="button";remove.className="outline-btn";remove.textContent="Remove";remove.onclick=function(){var next=state.settings.customerPromos.filter(function(_,idx){return idx!==i;});updateDisplaySettings({customerPromos:next.length?next:null});};row.appendChild(remove);
+      }
+      $("promo-editor").appendChild(row);
+    });
+  }
+
   function openCustomerView() {
     if (!state.currentSale) return;
+    stopPromo();
+    state.customerMode="receipt";
+    $("customer-overlay").classList.remove("promo-mode");
+    $("customer-overlay").setAttribute("aria-label","Customer receipt");
+    $("btn-customer-close").textContent="Close";
     state.customerOpen = true;
     receipt.render(state.currentSale, state.settings, $("customer-mount"));
     $("customer-overlay").classList.remove("hidden");
@@ -549,6 +646,10 @@
   function closeCustomerView() {
     if (!state.customerOpen) return;
     state.customerOpen = false;
+    state.customerMode=null;
+    stopPromo();lastInteraction=Date.now();
+    if(window.MisoAndroid && window.MisoAndroid.keepScreenOn) window.MisoAndroid.keepScreenOn(false);
+    $("customer-overlay").classList.remove("promo-mode");
     $("customer-overlay").classList.add("hidden");
     $("customer-mount").innerHTML = "";
     var fs = document.fullscreenElement || document.webkitFullscreenElement;
@@ -1199,6 +1300,7 @@
       $("btn-add-item").addEventListener("click", function () { openEdit(null); });
       return;
     }
+    if (state.settingsTab === "display") {renderDisplaySettings(box);return;}
     if (state.settingsTab === "receipt") {
       var s = state.settings || {};
       box.innerHTML =
@@ -1400,6 +1502,9 @@
     $("nav-orders").addEventListener("click", function () { showView("orders"); });
     $("nav-history").addEventListener("click", function () { showView("history"); });
     $("nav-settings").addEventListener("click", requestSettings);
+    $("nav-customer").addEventListener("click",function(){openIdleDisplay(true);});
+    ["pointerdown","keydown","input"].forEach(function(event){document.addEventListener(event,function(){lastInteraction=Date.now();},true);});
+    setInterval(idleTick,1000);
 
     $("btn-clear-cart").addEventListener("click", function () {
       if (!state.cart.length) return;
@@ -1430,7 +1535,7 @@
       closeCustomerView();
     });
     $("customer-stage").addEventListener("click", function (e) {
-      if (e.target && e.target.closest && e.target.closest(".slip-shell")) return;
+      if (state.customerMode!=="idle" && e.target && e.target.closest && e.target.closest(".slip-shell")) return;
       closeCustomerView();
     });
     document.addEventListener("keydown", function (e) {

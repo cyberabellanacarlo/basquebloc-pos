@@ -22,6 +22,7 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     private static final String HOST = "miso.local";
     private static final int SAVE_CSV = 31;
+    private static final int PICK_PROMOS = 32;
     private WebView web;
     private TextToSpeech tts;
     private boolean ttsReady;
@@ -96,6 +97,23 @@ public class MainActivity extends Activity {
                 catch(Exception e){pendingCsv=null;Toast.makeText(MainActivity.this,"No file picker available.",Toast.LENGTH_LONG).show();}
             });
         }
+        @JavascriptInterface public void keepScreenOn(boolean on) {
+            runOnUiThread(() -> {
+                if(on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            });
+        }
+        @JavascriptInterface public void pickPromos() {
+            runOnUiThread(() -> {
+                Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("image/*");
+                intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/jpeg","image/png","image/webp"});
+                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
+                try {startActivityForResult(intent,PICK_PROMOS);}
+                catch(Exception ex){Toast.makeText(MainActivity.this,"No image picker available.",Toast.LENGTH_LONG).show();}
+            });
+        }
         @JavascriptInterface public void speak(String text) {
             if(text==null || text.length()>200) return;
             runOnUiThread(() -> {
@@ -105,6 +123,39 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
+        if(request==PICK_PROMOS) {
+            if(result==RESULT_OK && data!=null) {
+                java.util.ArrayList<Uri> list=new java.util.ArrayList<>();
+                if(data.getClipData()!=null) {
+                    for(int i=0;i<Math.min(10,data.getClipData().getItemCount());i++)list.add(data.getClipData().getItemAt(i).getUri());
+                } else if(data.getData()!=null) list.add(data.getData());
+                new Thread(() -> {
+                    org.json.JSONArray images=new org.json.JSONArray();
+                    int total=0;
+                    for(Uri uri:list) {
+                        if(uri==null || !"content".equals(uri.getScheme()))continue;
+                        String type=getContentResolver().getType(uri);
+                        if(!"image/jpeg".equals(type)&&!"image/png".equals(type)&&!"image/webp".equals(type))continue;
+                        try(InputStream in=getContentResolver().openInputStream(uri);java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()) {
+                            if(in==null)continue;
+                            byte[] b=new byte[8192];int count;
+                            while((count=in.read(b))!=-1){if(out.size()+count>4*1024*1024)throw new IllegalArgumentException("Large file");out.write(b,0,count);}
+                            if(total+out.size()>15*1024*1024)break;
+                            total+=out.size();
+                            org.json.JSONObject photo=new org.json.JSONObject();
+                            photo.put("src","data:"+type+";base64,"+android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP));
+                            String label="Campaign "+(images.length()+1);
+                            try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst()&&c.getString(0)!=null)label=c.getString(0);}
+                            catch(Exception ignored){}
+                            photo.put("name",label);images.put(photo);
+                        } catch(Exception ignored){}
+                    }
+                    final String payload=images.toString();
+                    runOnUiThread(() -> {if(web!=null)web.evaluateJavascript("window.misoReceivePromos("+payload+");",null);});
+                }).start();
+            }
+            return;
+        }
         if(request!=SAVE_CSV) return;
         String content=pendingCsv;pendingCsv=null;
         if(result!=RESULT_OK || data==null || content==null)return;
@@ -115,7 +166,7 @@ public class MainActivity extends Activity {
         } catch(Exception ex) {Toast.makeText(this,"Could not save report",Toast.LENGTH_LONG).show();}
     }
     @Override public void onBackPressed() {
-        if(web!=null)web.evaluateJavascript("(function(){var q=window.__bbposQA;if(q){var s=q.state();if(s.view==='pay'){q.go('counter');return;}if(s.view==='receipt'){document.getElementById('btn-receipt-close').click();return;}q.go('counter');}})();",null);
+        if(web!=null)web.evaluateJavascript("(function(){var q=window.__bbposQA;if(q){var s=q.state();if(s.customerOpen){q.closeCustomer();return;}if(s.view==='pay'){q.go('counter');return;}if(s.view==='receipt'){document.getElementById('btn-receipt-close').click();return;}q.go('counter');}})();",null);
     }
     @Override protected void onDestroy() {
         if(tts!=null){tts.stop();tts.shutdown();}
