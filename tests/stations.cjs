@@ -58,7 +58,7 @@ const {chromium}=require('playwright');
  assert.equal(await kitchen.evaluate(()=>window.__bbposQA.state().sales.length),0);
  await kitchen.reload();await kitchen.getByText('Connected to cashier',{exact:true}).waitFor();
  assert.equal(await kitchen.locator('#station-screen').isVisible(),true);
- host.active=false;await customer.getByText('Waiting for cashier',{exact:true}).waitFor();
+ await cashier.close();host.active=false;await customer.getByText('Waiting for cashier',{exact:true}).waitFor();
  assert.equal(await customer.locator('.station-number').count(),0);
  assert.deepEqual(errors,[]);
  await browser.close();console.log('PASS three isolated devices: payment, production, ready, pickup, idle ads, ledger integrity, remembered mode, disconnect guard (mock native transport)');
