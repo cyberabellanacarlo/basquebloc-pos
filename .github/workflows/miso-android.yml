@@ -38,14 +38,14 @@ jobs:
       - name: Verify APK signature and package
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/MISO-POS-v1.1.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/MISO-POS-v1.1.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging dist/MISO-POS-v1.1.apk
-          sha256sum dist/MISO-POS-v1.1.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/MISO-POS-v1.2.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/MISO-POS-v1.2.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging dist/MISO-POS-v1.2.apk
+          sha256sum dist/MISO-POS-v1.2.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: MISO-POS-v1.1
-          path: dist/MISO-POS-v1.1.apk
+          name: MISO-POS-v1.2
+          path: dist/MISO-POS-v1.2.apk
   customer-screenshots:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -58,6 +58,7 @@ jobs:
       - name: Test customer display and capture actual screenshots
         run: |
           python3 -m http.server 8877 > /tmp/miso-server.log 2>&1 &
+          node tests/stations.cjs
           node tests/customer-display.cjs
       - uses: actions/upload-artifact@v4
         if: always()

@@ -24,6 +24,8 @@ public class MainActivity extends Activity {
     private static final int SAVE_CSV = 31;
     private static final int PICK_PROMOS = 32;
     private WebView web;
+    private final StationLink lan = new StationLink();
+    private final java.util.concurrent.ExecutorService linkWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
     private TextToSpeech tts;
     private boolean ttsReady;
     private String pendingCsv;
@@ -84,6 +86,20 @@ public class MainActivity extends Activity {
         return "application/octet-stream";
     }
     private class Bridge {
+        @JavascriptInterface public String lanAddress(){return StationLink.address();}
+        @JavascriptInterface public String lanKey(){return StationLink.key();}
+        @JavascriptInterface public String lanStart(String k,String d){return lan.start(k,d);}
+        @JavascriptInterface public void lanStop(){lan.stop();}
+        @JavascriptInterface public void lanPublish(String snapshot){lan.publish(snapshot);}
+        @JavascriptInterface public String lanCommands(){return lan.commands();}
+        @JavascriptInterface public void lanAck(String id){lan.ack(id);}
+        @JavascriptInterface public void lanExchange(String requestId,String ip,String request){
+            if(requestId.length()>80||request.length()>2048)return;
+            linkWorker.execute(()->{
+                String reply=StationLink.exchange(ip,request);
+                runOnUiThread(()->{if(web!=null)web.evaluateJavascript("window.misoLanReply("+org.json.JSONObject.quote(requestId)+","+org.json.JSONObject.quote(reply)+");",null);});
+            });
+        }
         @JavascriptInterface public void saveCsv(String name, String text) {
             if(text==null || text.length()>10000000) return;
             runOnUiThread(() -> {
@@ -166,9 +182,10 @@ public class MainActivity extends Activity {
         } catch(Exception ex) {Toast.makeText(this,"Could not save report",Toast.LENGTH_LONG).show();}
     }
     @Override public void onBackPressed() {
-        if(web!=null)web.evaluateJavascript("(function(){var q=window.__bbposQA;if(q){var s=q.state();if(s.customerOpen){q.closeCustomer();return;}if(s.view==='pay'){q.go('counter');return;}if(s.view==='receipt'){document.getElementById('btn-receipt-close').click();return;}q.go('counter');}})();",null);
+        if(web!=null)web.evaluateJavascript("(function(){if(window.misoStationBack&&window.misoStationBack())return;var q=window.__bbposQA;if(q){var s=q.state();if(s.customerOpen){q.closeCustomer();return;}if(s.view==='pay'){q.go('counter');return;}if(s.view==='receipt'){document.getElementById('btn-receipt-close').click();return;}q.go('counter');}})();",null);
     }
     @Override protected void onDestroy() {
+        lan.destroy();linkWorker.shutdownNow();
         if(tts!=null){tts.stop();tts.shutdown();}
         if(web!=null){web.removeJavascriptInterface("MisoAndroid");web.destroy();}
         super.onDestroy();

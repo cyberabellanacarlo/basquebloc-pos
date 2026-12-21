@@ -218,6 +218,18 @@
     return addSale(sale);
   }
 
+  // Compare the status in the authoritative ledger before changing it.
+  function transitionSale(id, expected, patch) {
+    return tx(["sales"], "readwrite", function(t){
+      var store=t.objectStore("sales");
+      return req(store.get(id)).then(function(current){
+        if(!current || current.status!==expected)return current;
+        var next=Object.assign({},current,patch);
+        store.put(next);
+        return next;
+      });
+    });
+  }
   function recordSale(input) {
     var now = input.timeMillis || Date.now();
     var day = global.BBMoney.dayKey(now);
@@ -266,6 +278,7 @@
     getSale: getSale,
     addSale: addSale,
     updateSale: updateSale,
+    transitionSale: transitionSale,
     recordSale: recordSale,
     nextOrderSeq: nextOrderSeq
   };

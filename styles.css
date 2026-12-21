@@ -625,3 +625,44 @@ body.receipt-open #topbar { display: none; }
   .promo-note {font-size:10px;}
 }
 @media (orientation:landscape) and (max-height:420px) {.promo-information{gap:9px;padding:16px}.promo-logo{width:115px}.promo-feature h2{font-size:30px;margin:5px 0}.promo-price{font-size:33px}.promo-note{font-size:10px}}
+
+/* Dedicated food-service stations, with the cashier retaining the ledger. */
+#station-screen {position:fixed;inset:0;z-index:15;background:#F7EFE4;color:#25241F;display:flex;flex-direction:column;padding:clamp(12px,2.2vw,30px);gap:18px;overflow:hidden}
+#station-screen.hidden{display:none}
+.station-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;min-height:54px}
+.station-top img{width:clamp(86px,12vw,160px);height:auto}
+.station-top h1{font-size:clamp(20px,3vw,38px);margin:0;flex:1}
+.station-status{font-size:13px;font-weight:700;padding:8px 12px;border-radius:30px;background:#F2B8AA}
+.station-status.online{background:#D6EBDB;color:#075d3c}
+.station-admin{border:1px solid #B6B5A9;background:transparent;border-radius:10px;padding:9px 12px;color:#25241F;font-weight:700}
+.station-board,.station-kitchen{display:grid;grid-template-columns:1fr 1fr;gap:16px;flex:1;min-height:0;overflow:hidden}
+.station-column,.station-lane{display:flex;flex-direction:column;gap:12px;border-radius:22px;background:#FFFDF8;overflow:auto;padding:clamp(14px,2.3vw,28px)}
+.station-column h2,.station-lane h2{font-size:clamp(20px,3vw,37px);margin:0 0 8px;letter-spacing:-.04em}
+.station-column.ready{background:#087C50;color:white}
+.station-numbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(116px,1fr));gap:12px;align-content:start}
+.station-number{font-size:clamp(36px,6vw,88px);font-weight:800;line-height:1.15;letter-spacing:-.055em;background:#F7EFE4;border-radius:14px;padding:16px 8px;text-align:center}
+.station-column.ready .station-number{background:#fff;color:#087C50}
+.station-none{opacity:.68;font-size:18px;text-align:center;padding:24px}
+.station-ticket{padding:16px;border:1px solid #ded8cc;border-radius:14px;background:#fff}
+.station-ticket.ready{border-left:6px solid #087C50}
+.station-ticket-head{display:flex;justify-content:space-between;align-items:center}
+.station-ticket-head strong{font-size:32px;color:#087C50}
+.station-ticket-head span{font-size:14px;background:#F4D674;padding:5px 9px;border-radius:8px}
+.station-items{list-style:none;padding:0;margin:12px 0;font-size:clamp(16px,2vw,22px);font-weight:700;line-height:1.6}
+.station-part{font-size:.8em;font-weight:500;padding-left:14px}
+.station-action{width:100%;padding:13px;background:#087C50;color:#fff;border:0;border-radius:9px;font-weight:800;font-size:16px}
+.station-action:disabled{opacity:.55}
+.station-empty{margin:auto;text-align:center;max-width:550px}.station-empty h2{font-size:clamp(28px,4vw,54px)}.station-empty p{font-size:18px;line-height:1.45}
+.station-promo{flex:1;display:grid;grid-template-columns:1.15fr .85fr;gap:24px;align-items:center;min-height:0;background:#087C50;border-radius:26px;padding:20px;color:#F7EFE4}
+.station-promo img{width:100%;height:100%;max-height:100%;min-height:0;object-fit:contain;border-radius:14px}
+.station-promo-copy{padding:12px}.station-promo-copy h2{font-size:clamp(36px,6vw,86px);line-height:.99;letter-spacing:-.055em;margin:12px 0}.station-promo-copy p{font-size:clamp(16px,2vw,24px);line-height:1.4}
+.station-kicker{font-size:13px;font-weight:800;letter-spacing:.15em}
+.station-alert{background:#F4D674;padding:10px;border-radius:10px}
+.station-settings h2{margin:0;color:#087C50}.station-settings #station-mode-buttons{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+.station-mode-choice{background:#fff;border:2px solid #E1D9C9;border-radius:12px;padding:14px 10px;text-align:left;display:grid;gap:5px;color:#25241F;min-height:86px}
+.station-mode-choice.selected{background:#e6f3e9;border-color:#087C50}.station-mode-choice small{font-size:12px;font-weight:400}
+.station-check{display:flex;align-items:center;gap:12px;padding:10px 0}.station-check input{width:24px;height:24px}
+.station-code{font-size:14px;overflow-wrap:anywhere;font-weight:700;background:#fff;border:1px solid #ded8cc;padding:10px;border-radius:8px}
+body[data-device-mode="production"] #nav>button:not(#nav-counter),body[data-device-mode="customer"] #nav>button:not(#nav-counter){display:none}
+body[data-device-mode="production"] #settings-tabs>button:not([data-stab="stations"]):not([data-stab="pin"]),body[data-device-mode="customer"] #settings-tabs>button:not([data-stab="stations"]):not([data-stab="display"]):not([data-stab="pin"]){display:none}
+@media(max-width:650px){.station-promo{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;gap:4px;padding:12px}.station-promo-copy h2{font-size:36px}.station-board,.station-kitchen{gap:8px}.station-column,.station-lane{padding:10px;border-radius:12px}.station-numbers{grid-template-columns:1fr}.station-ticket{padding:9px}.station-settings #station-mode-buttons{grid-template-columns:1fr}.station-status{font-size:11px}.station-top{gap:8px}}

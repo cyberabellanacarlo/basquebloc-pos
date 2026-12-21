@@ -5,6 +5,7 @@
   var money = window.BBMoney;
   var cash = window.BBCash;
   var receipt = window.BBReceipt;
+  var stations = window.MISOStations;
 
   var LATE_MS = 8 * 60 * 1000;
   var FRESH_MS = 10 * 1000;
@@ -82,7 +83,9 @@
   }
 
   function showView(name) {
+    if(stations.isRemote() && name!=="settings" && !(state.view==="settings" && name==="counter"))return;
     state.view = name;
+    if(stations.isRemote()&&name==="counter")stations.admin(false);
     lastInteraction=Date.now();
     ["counter", "pay", "receipt", "orders", "history", "settings"].forEach(function (v) {
       $("view-" + v).classList.toggle("hidden", v !== name);
@@ -581,7 +584,7 @@
   }
   function idleTick() {
     var seconds=idleSeconds();
-    if(!seconds || !state.settings || state.view!=="counter" || state.cart.length || state.customerName || state.customerOpen || document.hidden || document.querySelector(".modal:not(.hidden)")) return;
+    if(stations.isRemote() || !seconds || !state.settings || state.view!=="counter" || state.cart.length || state.customerName || state.customerOpen || document.hidden || document.querySelector(".modal:not(.hidden)")) return;
     if(Date.now()-lastInteraction>=seconds*1000)openIdleDisplay(false);
   }
   function updateDisplaySettings(partial, message) {
@@ -648,7 +651,7 @@
     state.customerOpen = false;
     state.customerMode=null;
     stopPromo();lastInteraction=Date.now();
-    if(window.MisoAndroid && window.MisoAndroid.keepScreenOn) window.MisoAndroid.keepScreenOn(false);
+    if(window.MisoAndroid && window.MisoAndroid.keepScreenOn) window.MisoAndroid.keepScreenOn(stations.isRemote()||!!(state.settings&&state.settings.hostEnabled));
     $("customer-overlay").classList.remove("promo-mode");
     $("customer-overlay").classList.add("hidden");
     $("customer-mount").innerHTML = "";
@@ -897,7 +900,7 @@
   }
 
   function confirmPay() {
-    if (!state.cart.length || $("btn-confirm-pay").disabled) return;
+    if (stations.isRemote() || !state.cart.length || $("btn-confirm-pay").disabled) return;
     var total = cartTotal();
     var isCash = state.payMethod === "CASH";
     var tend = isCash ? tenderedCentavos() : total;
@@ -917,6 +920,7 @@
       changeCentavos: isCash ? ch : null
     }).then(function (sale) {
       state.sales.unshift(sale);
+      stations.refresh();
       state.currentSale = sale;
       state.receiptFromHistory = false;
       state.cart = [];
@@ -977,10 +981,11 @@
   }
 
   function updateSaleStatus(sale, patch) {
-    var next = Object.assign({}, sale, patch);
-    return storage.updateSale(next).then(function () {
+    return storage.transitionSale(sale.id,sale.status,patch).then(function (next) {
+      if(!next)return sale;
       state.sales = state.sales.map(function (s) { return s.id === next.id ? next : s; });
       if (state.currentSale && state.currentSale.id === next.id) state.currentSale = next;
+      stations.refresh();
       tickClock();
       if (state.view === "orders") renderOrders();
       return next;
@@ -1010,7 +1015,7 @@
       return s.dayKey === day && (s.status === "PREPARING" || s.status === "CALLED");
     });
     var preparing = live.filter(function (s) { return s.status === "PREPARING"; })
-      .sort(function (a, b) { return b.paidAt - a.paidAt; });
+      .sort(function (a, b) { return a.paidAt - b.paidAt; });
     var calling = live.filter(function (s) { return s.status === "CALLED"; })
       .sort(function (a, b) { return b.statusAtMillis - a.statusAtMillis; });
     var done = state.sales.filter(function (s) {
@@ -1165,6 +1170,7 @@
   }
 
   function openCloseDay() {
+    if(waitingCount()){alert("Complete pickup for all open orders before closing the day.");return;}
     var day = todayKey();
     var sum = receipt.summarize(day, state.sales);
     $("close-summary").innerHTML =
@@ -1182,7 +1188,7 @@
   }
 
   function confirmCloseDay() {
-    if ($("close-modal").classList.contains("hidden") || reportDay()!==todayKey()) return;
+    if ($("close-modal").classList.contains("hidden") || reportDay()!==todayKey() || waitingCount()) return;
     var now = Date.now();
     var day = todayKey();
     var jobs = state.sales.filter(function (s) {
@@ -1239,6 +1245,7 @@
     if (state.pinBuffer.length < want.length) return;
     if (state.pinBuffer === want) {
       closePin();
+      if(state.pinReason==="station"){state.settingsUnlocked=true;state.settingsTab="stations";stations.admin(true);showView("settings");return;}
       if (state.pinReason === "settings") {
         state.settingsUnlocked = true;
         showView("settings");
@@ -1300,6 +1307,7 @@
       $("btn-add-item").addEventListener("click", function () { openEdit(null); });
       return;
     }
+    if(state.settingsTab==="stations"){stations.settings(box);return;}
     if (state.settingsTab === "display") {renderDisplaySettings(box);return;}
     if (state.settingsTab === "receipt") {
       var s = state.settings || {};
@@ -1941,6 +1949,20 @@
       state.clockTimer = setInterval(tickClock, 1000);
       requestPersist();
       showView("counter");
+      stations.init({
+        settings:()=>state.settings,sales:()=>state.sales,playlist:playlist,slideSeconds:slideSeconds,
+        save:partial=>storage.setSettings(partial).then(next=>{state.settings=next;return next;}),
+        hasCart:()=>state.cart.length>0||state.view==="pay",
+        unlock:()=>openPin("station"),closeSettings:()=>{state.settingsUnlocked=false;showView("counter");},
+        reloadSettings:()=>renderSettings(),
+        command:async c=>{
+          var sale=state.sales.find(s=>s.id===c.saleId);
+          if(!sale)return;
+          if(c.action==="ready"&&sale.status==="PREPARING")await updateSaleStatus(sale,{status:"CALLED",callCount:(sale.callCount||0)+1,statusAtMillis:Date.now()});
+          else if(c.action==="pickup"&&sale.status==="CALLED")await markDone(sale);
+        }
+      });
+      window.misoStationBack=stations.back;
     }).catch(function (err) {
       console.error(err);
       $("menu-grid").innerHTML = '<p class="empty">This browser could not open the local sales store. Avoid private or incognito tabs.</p>';

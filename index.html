@@ -130,6 +130,7 @@
         <div id="settings-tabs">
           <button type="button" class="chip on" data-stab="menu">Menu &amp; prices</button>
           <button type="button" class="chip" data-stab="receipt">Receipt</button>
+          <button type="button" class="chip" data-stab="stations">Device mode</button>
           <button type="button" class="chip" data-stab="display">Customer display</button>
           <button type="button" class="chip" data-stab="pin">PIN</button>
         </div>
@@ -177,6 +178,7 @@
     </div>
   </div>
 
+  <section id="station-screen" class="hidden" aria-label="Dedicated station"></section>
   <div id="customer-overlay" class="hidden" role="dialog" aria-modal="true" aria-label="Customer receipt">
     <div id="customer-stage">
       <div id="customer-mount"></div>
@@ -190,6 +192,7 @@
   <script src="js/receipt.js"></script>
   <script src="js/allocation.js"></script>
   <script src="js/customer-promos.js"></script>
+  <script src="js/stations.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

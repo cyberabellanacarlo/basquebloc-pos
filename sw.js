@@ -1,5 +1,5 @@
 /* Versioned cache. Sales and the menu live in IndexedDB and are never stored or cleared here. */
-var CACHE = "miso-pos-v1-1";
+var CACHE = "miso-pos-v1-2";
 var SHELL = [
   "./",
   "./index.html",
@@ -10,6 +10,7 @@ var SHELL = [
   "./js/cash.js",
   "./js/receipt.js",
   "./js/app.js",
+  "./js/stations.js",
   "./js/allocation.js",
   "./js/customer-promos.js",
   "./assets/miso-mark.svg",
